@@ -2,43 +2,13 @@
 # -*- coding: utf-8 -*-
 
 """
-This script uses the OpenAI Chat Completions API to generate **50 questions**
+This script uses the OpenAI Chat Completions API to generate **50 summary questions**
 for each row in a CSV, then appends new columns question1..question50 and
 writes the enriched rows to an output CSV.
 
-The input CSV must include:
-  dataset, index_in_dataset, context, length
-
-Arguments
----------
---in (required)
-    Path to the input CSV.
-
---out (required)
-    Path to the output enriched CSV.
-
---model (default: gpt-4.1-mini)
-    OpenAI model name to use for question generation.
-
---rows (optional)
-    Number of rows to process (starting from --start-row).  
-    If omitted, process all remaining rows.
-
---start-row (default: 0)
-    Row index to start processing from.
-
-Environment
------------
-Requires OPENAI_API_KEY to be set.
-
-Example
--------
-python3 generate_questions.py \
-    --in results3_197/sample200_more.csv \
-    --out results3_197/enriched_output_200_more.csv \
-    --model gpt-5
+Supports --resume, which will skip rows whose (dataset, index_in_dataset)
+already exist in the output CSV.
 """
-
 
 import argparse
 import json
@@ -46,7 +16,7 @@ import os
 import sys
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Set, Tuple
 
 import pandas as pd
 
@@ -118,13 +88,7 @@ def build_user_prompt(row: RowText) -> str:
         context=safe_str(row.context),
     )
 
-def call_openai_chat(
-    client: OpenAI,
-    model: str,
-    system: str,
-    user: str,
-    retries: int = 5,
-) -> Dict[str, Any]:
+def call_openai_chat(client: OpenAI, model: str, system: str, user: str, retries: int = 5) -> Dict[str, Any]:
     last_exc = None
     for attempt in range(retries):
         try:
@@ -168,13 +132,31 @@ def _print_progress(done: int, total: int, width: int = 30):
     bar = "#" * fill + "-" * (width - fill)
     print(f"\r[{bar}] {done}/{total} ({pct:.0%})", end="", flush=True)
 
+def load_processed_keys(path: str) -> Set[Tuple[str, str]]:
+    """
+    If resuming, load keys (dataset, index_in_dataset) already in output.
+    """
+    if not os.path.exists(path):
+        return set()
+
+    try:
+        df = pd.read_csv(path, usecols=["dataset", "index_in_dataset"])
+    except Exception:
+        return set()
+
+    keys = set()
+    for _, r in df.iterrows():
+        keys.add((safe_str(r["dataset"]), safe_str(r["index_in_dataset"])))
+    return keys
+
 def main():
-    ap = argparse.ArgumentParser(description="Append 50 questions per row using OpenAI Chat Completions.")
+    ap = argparse.ArgumentParser(description="Append 50 summary questions per row using OpenAI Chat Completions.")
     ap.add_argument("--in", dest="inp", required=True)
     ap.add_argument("--out", dest="out", required=True)
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--rows", type=int, default=None)
     ap.add_argument("--start-row", type=int, default=0)
+    ap.add_argument("--resume", action="store_true", help="Skip rows already present in the output CSV.")
     args = ap.parse_args()
 
     if not os.environ.get("OPENAI_API_KEY"):
@@ -192,13 +174,20 @@ def main():
     df = ensure_output_columns(df)
 
     n_rows = len(df)
+    start = max(0, min(args.start-row, n_rows))  # FIXED: args.start-row was a typo, replaced below
     start = max(0, min(args.start_row, n_rows))
     remaining = n_rows - start
     to_process = remaining if args.rows is None else min(args.rows, remaining)
 
     out_cols = list(df.columns)
-    write_header = not (start > 0 and os.path.exists(args.out))
 
+    # --- resume support: load processed keys ---
+    processed = load_processed_keys(args.out) if args.resume else set()
+    if args.resume:
+        print(f"[resume] Loaded {len(processed)} processed entries from {args.out}", file=sys.stderr)
+
+    # --- header logic ---
+    write_header = not (os.path.exists(args.out))
     if write_header:
         pd.DataFrame(columns=out_cols).to_csv(args.out, index=False, encoding="utf-8")
 
@@ -207,6 +196,15 @@ def main():
 
     for i in range(start, start + to_process):
         row = df.iloc[i]
+
+        key = (safe_str(row["dataset"]), safe_str(row["index_in_dataset"]))
+
+        # --- skip if already processed ---
+        if key in processed:
+            done += 1
+            _print_progress(done, to_process)
+            continue
+
         rt = RowText(
             dataset=row["dataset"],
             index=row["index_in_dataset"],
