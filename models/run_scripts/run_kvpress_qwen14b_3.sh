@@ -15,7 +15,7 @@ rates=(0.1 0.4 0.6 0.9)
 methods_no_rate=(kvzip0)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
-gpu_pairs=("4" "4" "5" "5" "6" "6" "7")
+gpu_pairs=("4" "4" "5" "5" "6" "6" "7" "7")
 
 ###############################
 #  构造所有任务: (method, rate)
