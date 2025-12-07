@@ -6,15 +6,11 @@ OUT_DIR="models/qwen30b/raw2"
 MODEL="Qwen/Qwen3-30B-A3B-Instruct-2507"
 
 # 有 rate 的方法
-methods_with_rate=(knorm keydiff snapkv)
+methods_with_rate=(knorm keydiff)
 
 # 要 sweep 的压缩率
 rates_knorm=(0.1 0.4 0.6 0.9)
 rates_keydiff=(0.1 0.4 0.6 0.9)
-rates_snapkv=(0.1 0.4 0.6 0.9)
-
-# 没有 rate 的方法
-methods_no_rate=(kvzip0)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
 gpu_pairs=("0" "0" "1" "1")
@@ -32,12 +28,6 @@ for method in "${methods_with_rate[@]}"; do
     TASK_METHOD+=("$method")
     TASK_RATE+=("$rate")
   done
-done
-
-# methods without rate (like kvzip0)
-for method in "${methods_no_rate[@]}"; do
-  TASK_METHOD+=("$method")
-  TASK_RATE+=("")   # empty string = no rate
 done
 
 TOTAL_TASKS="${#TASK_METHOD[@]}"
