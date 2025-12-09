@@ -160,7 +160,7 @@ def mk_kvpress_pipe(model: str, torch_dtype: Optional[str], device: Union[int, s
     Build a pipeline on a specific device (GPU index int, 'cuda:X', or -1 for CPU).
     """
     dtype = _dtype_from_str(torch_dtype)
-    if model == "meta-llama/Meta-Llama-3.1-70B-Instruct" or model == "Qwen/Qwen3-30B-A3B-Instruct-2507" or model == "Qwen/Qwen2.5-32B-Instruct":    
+    if model == "meta-llama/Meta-Llama-3.1-70B-Instruct" or model == "Qwen/Qwen3-30B-A3B-Instruct-2507":    
         model_kwargs={
             "low_cpu_mem_usage": True,
             "offload_state_dict": True,
