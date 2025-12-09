@@ -1,3 +1,7 @@
 positions/
 models/mistral7b/answers.csv
 models/qwen14b/answers.csv
+models/qwen30b/answers_1and2_h2o.csv
+models/qwen30b/answers_1and2.csv
+models/qwen30b/answers.csv
+models/longchat7b/answers.csv
