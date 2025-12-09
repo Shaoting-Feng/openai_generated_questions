@@ -9,15 +9,15 @@ MODEL="lmsys/longchat-7b-v1.5-32k"
 methods_with_rate=(knorm keydiff snapkv)
 
 # 要 sweep 的压缩率
-rates_knorm=(0.1 0.4 0.6 0.9)
-rates_keydiff=(0.1 0.4 0.6 0.9)
-rates_snapkv=(0.1 0.4 0.6 0.9)
+rates_knorm=(0.1 0.2 0.3 0.4 0.6 0.7 0.8 0.9)
+rates_keydiff=(0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.9)
+rates_snapkv=(0.1 0.2 0.3 0.4 0.6 0.7 0.8 0.9)
 
 # 没有 rate 的方法
 methods_no_rate=(kvzip0)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
-gpu_pairs=("0" "0" "1" "1" "2" "2" "3" "3")
+gpu_pairs=("1" "2" "3" "4" "5" "6")
 
 ###############################
 #  构造所有任务: (method, rate)

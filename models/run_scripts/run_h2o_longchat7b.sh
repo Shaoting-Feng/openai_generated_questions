@@ -12,7 +12,7 @@ methods_with_rate=(h2o)
 rates=(0.999 0.995 0.99 0.97 0.95)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
-gpu_pairs=("0" "1" "2" "5" "6")
+gpu_pairs=("1" "2" "3" "4" "5")
 
 ###############################
 #  构造所有任务: (method, rate)
