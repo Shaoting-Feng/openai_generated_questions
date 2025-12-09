@@ -11,7 +11,7 @@ methods_with_rate=(knorm keydiff snapkv)
 # 要 sweep 的压缩率
 rates_knorm=(0.2 0.3 0.7)
 rates_keydiff=(0.2 0.3)
-rates_snapkv=(0.2 0.3 0.7)
+rates_snapkv=(0.2 0.3)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
 gpu_pairs=("0" "2" "3" "4" "5" "6" "7")
