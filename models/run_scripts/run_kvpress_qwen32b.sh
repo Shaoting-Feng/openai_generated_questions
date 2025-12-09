@@ -15,7 +15,7 @@ rates_snapkv=(0.1 0.4 0.6 0.7)
 # methods_no_rate=(kvzip0)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
-gpu_pairs=("0" "0" "1" "1")
+gpu_pairs=("0" "1")
 
 ###############################
 #  构造所有任务: (method, rate)

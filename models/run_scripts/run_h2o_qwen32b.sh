@@ -9,10 +9,10 @@ MODEL="Qwen/Qwen2.5-32B-Instruct"
 methods_with_rate=(h2o)
 
 # 要 sweep 的压缩率（包含 0.10）
-rates=(0.999 0.995 0.99 0.97 0.9)
+rates=(0.999 0.995 0.99)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
-gpu_pairs=("0" "1" "2" "3" "4")
+gpu_pairs=("0,1" "2,3" "4,5")
 
 ###############################
 #  构造所有任务: (method, rate)
