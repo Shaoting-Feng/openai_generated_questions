@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 
 # --- Global Configuration (DO NOT MODIFY) ---
-IN="models/cleaned_last200.csv"
-OUT_DIR="models/qwen14b/raw2"
+IN="models/cleaned.csv"
+OUT_DIR="models/qwen14b/raw_2"
 MODEL="Qwen/Qwen2.5-14B-Instruct"
 
 # 有 rate 的方法
-methods_with_rate=(knorm keydiff)
+methods_with_rate=(snapkv)
 
 # 要 sweep 的压缩率
-rates_knorm=(0.2 0.3 0.5 0.7 0.8)
-rates_keydiff=(0.8)
+rates_snapkv=(0.7 0.8)
 
 # CUDA_VISIBLE_DEVICES=0-7 之间的两个，一共 4 组
-gpu_pairs=("1" "2" "2" "3" "3" "4")
+gpu_pairs=("1" "2")
 
 ###############################
 #  构造所有任务: (method, rate)

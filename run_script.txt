@@ -1,0 +1,338 @@
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/oracle_different_method$ python3 combine_dataset.py '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/hotpotqa.csv' '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/lcc.csv' '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/passage_retrieval_en.csv' '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/qasper.csv' '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/qmsum.csv' '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/repobench_p_e.csv' --out30 one_round.csv --out60 two_rounds.csv --n 200
+
+(LMCache) ubuntu@lccn01:~/shaotingf/cacheserve/LMCache/serve$ bash start_engine.sh
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/oracle_different_method$ python3 send_request.py -m meta-llama/Llama-3.1-8B-Instruct -f '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/two_rounds.csv' -o '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/kivi_results.csv' -p 8197
+SOMETIMES NEED TO CHANGE `dataset_csv` in `LMCache/config/qmsum.yaml`.
+
+(kvpress) ubuntu@lccn01:~/shaotingf/cacheserve/kvpress_usage$ python3 use_duoattention_press.py --input-csv '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/one_round.csv' --output-csv '/home/ubuntu/shaotingf/cacheserve/oracle_different_method/duo_results.csv'
+REMEMBER TO CHANGE the `csv_file = "duo_compression_ratios.csv"` in `kvpress/presses/duo_attention_press.py`.
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/oracle_different_method$ python3 evaluate_end_to_end.py --input-kivi-file kivi_results.csv --input-duo-file duo_results.csv --output-file evaluated_results.csv
+
+(GEAR) ubuntu@lccn01:~/shaotingf/cacheserve/GEAR/GenerationBench/GenerationTest$ python evaluation_csv.py   --input-csv /home/ubuntu/shaotingf/cacheserve/oracle_different_method/one_round.csv   --output-csv /home/ubuntu/shaotingf/cacheserve/oracle_different_method/gear_results.csv   --model meta-llama/Meta-Llama-3-8B   --batch_size 1   --compress_method GEAR   --attention_number 32   --quantize_bit 2   --group_size 64   --loop 3   --prefillrank 4   --prefillrankv 4   --rank 2   --rankv 2   --left 0.02   --streaming   --streaming_gap 64
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/RULER/scripts$ python data/prepare.py   --save_dir ./mydata/4K   --benchmark synthetic   --task cwe   --tokenizer_path meta-llama/Llama-3.1-8B-Instruct   --tokenizer_type hf   --max_seq_length 4000   --num_samples 200   --model_template_type base
+TASK_NAME is picked from `RULER/scripts/synthetic.yaml`.
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/RULER/scripts/mydata$ python send_request.py   --model meta-llama/Llama-3.1-8B-Instruct   --input cwe/validation.jsonl   --output cwe/output.csv   --port 8197   --max_tokens 100
+
+(kvpress) ubuntu@lccn01:~/shaotingf/cacheserve/kvpress_usage$ python3 run_jsonl_with_duoattention.py --input-jsonl /home/ubuntu/shaotingf/cacheserve/RULER/scripts/mydata/cwe/validation.jsonl   --output-csv /home/ubuntu/shaotingf/cacheserve/RULER/scripts/mydata/cwe/output_duo.jsonl  --device 1 --rate-csv /home/ubuntu/shaotingf/cacheserve/kvpress_usage/duo_cwe.csv
+
+(kvpress) ubuntu@lccn01:~/shaotingf/cacheserve/kvpress_usage$ python3 run_jsonl_with_kvzip.py --input-jsonl /home/ubuntu/shaotingf/cacheserve/RULER/scripts/mydata/cwe/validation.jsonl   --output-csv /home/ubuntu/shaotingf/cacheserve/RULER/scripts/mydata/cwe/output_kvzip.jsonl --device 1
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/RULER/scripts/mydata$ python3 eval_csv.py --csv '/home/ubuntu/shaotingf/cacheserve/RULER/scripts/mydata/4K/cwe/output.csv'
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/RULER/scripts/mydata$ python3 eval_jsonl.py --csv '/home/ubuntu/shaotingf/cacheserve/RULER/scripts/mydata/4K/fwe/output.csv' --k 3
+
+(press) ubuntu@lccn01:~/shaotingf/cacheserve/press$ python3 evaluate_similarity_abs.py   --ref /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/hotpotqa.csv   --preds /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.csv /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.271428571.csv /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.514285714.csv /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.628571429.csv   --metric f1
+
+(press) ubuntu@lccn01:~/shaotingf/cacheserve/press$ python3 evaluate_similarity_abs.py   --ref /home/ubuntu/shaotingf/cacheserve/press/triviaqa/triviaqa.csv   --preds /home/ubuntu/shaotingf/cacheserve/press/triviaqa/results_rate_0.csv /home/ubuntu/shaotingf/cacheserve/press/triviaqa/results_rate_0.271428571.csv /home/ubuntu/shaotingf/cacheserve/press/triviaqa/results_rate_0.514285714.csv /home/ubuntu/shaotingf/cacheserve/press/triviaqa/results_rate_0.628571429.csv /home/ubuntu/shaotingf/cacheserve/press/triviaqa/results_rate_0.csv  --metric f1 --gt-comma-multiple
+
+(press) ubuntu@lccn01:~/shaotingf/cacheserve/press$ python3 choose_oracle_best.py --csv-files '/home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0_processed.csv' '/home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.271428571_processed.csv' '/home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.514285714_processed.csv' '/home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.628571429_processed.csv' --output-csv hotpotqa/combined.csv
+
+(press) ubuntu@lccn01:~/shaotingf/cacheserve/press$ python3 plot_joint.py /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0_processed.csv /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.271428571_processed.csv /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.514285714_processed.csv /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/results_rate_0.628571429_processed.csv --output hotpotqa/score_vs_size.png --combined /home/ubuntu/shaotingf/cacheserve/press/hotpotqa/combined.csv
+
+(press) ubuntu@lccn01:~/shaotingf/cacheserve/press$ python3 plot_length_bin.py   --dirs hotpotqa lcc_e qmsum repobench-p_e triviaqa   --rates 0 0.271428571 0.514285714 0.628571429   --outdir plot_length_bin
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/context_method$ python pick_longbench.py   --subsets narrativeqa qasper multifieldqa_en multifieldqa_zh             hotpotqa 2wikimqa musique dureader gov_report qmsum             multi_news vcsum trec triviaqa samsum   --total 200 --out longbench_text_qa_summ.csv
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/context_method$ OPENAI_API_KEY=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 python3 generate_qa_pairs.py --in longbench_text_qa_summ.csv --out enriched_output.csv --model gpt-5
+
+(cacheserve) ubuntu@lccn01:~/shaotingf/cacheserve/context_method$ python3 run_kvpress.py   --in enriched_output.csv   --out output_kvpress.csv   --device cuda:0   --duo-rate 0.5   --kvzip-rate 0.5   --duo-rate-csv duo_rates_log.csv   --temperature 0.0
+
+(perplexity) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/perplexity$ python3 run_one_both.py --input-csv /home/tensormesh/shaotingf/cacheserve/press/hotpotqa/hotpotqa.csv --rate-csv rate.csv --output-csv hotpotqa_stream.csv
+
+(context_method) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/context_method$ python3 evaluate_score.py --input output_kvpress.csv --output score.csv
+
+(context_method) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/context_method$ python3 plot_violin.py --csv score.csv --outdir violin_out
+
+(perplexity) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/perplexity$ python3 plot_both.py --result-csv hotpotqa_stream.csv --absolute-csv /home/tensormesh/shaotingf/cacheserve/press/hotpotqa/hotpotqa.csv --out-dir diff_metric_plots
+
+(press) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/press$ python3 choose_best_ours_random.py --csv-files '/home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0_processed.csv' '/home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0.271428571_processed.csv' '/home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0.514285714_processed.csv' '/home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0.628571429_processed.csv' --output-csv hotpotqa/combined_best_ours_random.csv
+
+(press) ubuntu@lccn01:~/shaotingf/cacheserve/press$ python3 plot_best_ours_random.py /home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0_processed.csv /home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0.271428571_processed.csv /home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0.514285714_processed.csv /home/tensormesh/shaotingf/cacheserve/press/hotpotqa/results_rate_0.628571429_processed.csv --output hotpotqa/best_ours_random.png --combined /home/tensormesh/shaotingf/cacheserve/press/hotpotqa/combined_best_ours_random.csv
+
+(context_method) ubuntu@lccn01:~/shaotingf/cacheserve/context_method$ python3 run_duo_kvzip.py --in enriched_output.csv --out output_kvpress_2.csv --duo-rate 0.75,0.50 --kvzip-rate 0.7 --temperature 0.0
+
+(query_similarity) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/query_similarity$ python3 use_sentence_bert.py --in /home/tensormesh/shaotingf/cacheserve/context_method/enriched_output.csv --out question_similariy.csv
+
+(context_method) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/context_method$ python3 evaluate_duo_kvzip.py --input output_kvpress_2.csv --output score_2.csv
+
+(context_method) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/context_method$ python3 merge_eval_csvs.py --csv1 score.csv --csv2 score_2.csv --out merged_score.csv
+
+(context_method) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/context_method$ python3 compute_utilities.py --csv-files merged_score.csv --out utility.csv
+
+(query_similarity) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/query_similarity$ python3 plot_sim_vs_scorediff.py --scores /home/tensormesh/shaotingf/cacheserve/context_method/utility.csv --sims /home/tensormesh/shaotingf/cacheserve/query_similarity/question_similariy.csv --out-prefix results
+
+(query_similarity) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/query_similarity$ python3 plot_sim_vs_scorediff_per_context.py --scores /home/tensormesh/shaotingf/cacheserve/context_method/utility.csv --sims /home/tensormesh/shaotingf/cacheserve/query_similarity/question_similariy.csv --out-pdf results_per_context.pdf
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 use_bonito.py --in /home/tensormesh/shaotingf/cacheserve/context_method/longbench_text_qa_summ.csv --out bonito_output.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 process_eyeball_results.py   --in /home/tensormesh/shaotingf/cacheserve/bonito_related_exp/bonito_output_eyeball.xlsx   --out eyeball_processed.csv   --sheet Sheet1
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 run_kvpress.py --in eyeball_processed.csv --out kvpress_output.csv --devices-duo 0,1,2 --devices-kvzip 3,4,5 --out-rates kvress_output_rates.csv --devices-base 6
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 run_bert.py --in eyeball_processed.csv --out similarity.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 run_kvpress.py --in eyeball_processed.csv --out kvpress_output_prompted.csv --devices-duo 0,1,2 --devices-kvzip 3,4,5 --out-rates kvress_output_prompted_rates.csv --devices-base 6
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 evaluate_quality.py --in kvpress_output_prompted.csv --out kvpress_prompted_score.csv --overwrite-base
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 calculate_average_quality.py --in kvpress_prompted_score.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 evaluate_utility.py --in kvpress_prompted_score.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 evaluate_sim_diff.py --answers kvpress_prompted_score.alpha1.utility.csv --sims similarity.csv --out pairs_1.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 plot_pairs.py --in pairs_1.csv   --per-q-pdf per_question_plots_1.pdf   --per-context-pdf per_context_plots_1.pdf   --all-pdf all_points_plot_1.pdf   --bins 20
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 best_method_per_question.py --answers kvpress_score.alpha1.utility.csv --out best_methods_1.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 pick_by_max_sim.py --first best_methods_1.csv --second similarity.csv --out-dir pick_by_max_sim
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 utility_sums.py --first /home/tensormesh/shaotingf/cacheserve/bonito_related_exp/kvpress_prompted_score.alpha1.utility.csv --sims similarity.csv --out-csv utility_summary_1.csv --plot utility_summary_1.png
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 plot_score_vs_rate.py --in /home/tensormesh/shaotingf/cacheserve/bonito_related_exp/kvpress_prompted_score.csv --out-pdf score_vs_rate.pdf --score-mode numeric
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 run_kvpress.py --in eyeball_processed.csv --out kvpress_output_prompted.csv --devices-duo 0,1,2 --devices-kvzip 3,4,5 --out-rates kvress_output_prompted_rates.csv --devices-base 6
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 run_kvpress_comprehensive.py   --in eyeball_processed.csv   --out test_different_presses_answers.csv   --out-rates-simlayerkv test_different_presses_simlayerkv_rates.csv   --use snapkv,knorm,think,simlayerkv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn13:~/shaotingf/cacheserve/bonito_related_exp$ python3 run_kvpress_comprehensive.py   --in eyeball_processed.csv   --out test_different_presses_answers_2.csv   --use knorm,think,keydiff --rates-knorm 0.7,0.5 --rates-think 0.5 --rates-keydiff 0.7,0.5,0.3
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn13:~/shaotingf/cacheserve/bonito_related_exp$ python3 run_kvpress_comprehensive.py   --in eyeball_processed.csv   --out test_different_presses_answers_3.csv   --use kvzip0,duo,kvzip --out-rates-duo test_different_presses_duo_rates.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 test_combine_csvs.py --csv1 test_different_presses_answers.csv --csv2 test_different_presses_answers_2.csv --csv3 test_different_presses_answers_3.csv --out test_answers.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 evaluate_quality.py --in test_answers.csv --out test_scores.csv --overwrite-base
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 calculate_average_quality.py --in test_scores.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 test_evaluate_utility.py --in test_scores.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 test_utility_sums.py --first test_scores.alpha1.utility.csv --sims similarity.csv --out-csv test_utility_sum_compare_1.csv --plot test_utility_sum_compare_1.png
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 best_method_per_question.py --answers test_scores.alpha1.utility.csv --out test_best_methods_1.csv
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 pick_by_max_sim.py --first test_best_methods_1.csv --second similarity.csv --out-dir test_accuracy_vs_similarity_threshold_1
+
+(bonito_related_exp) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/bonito_related_exp$ python3 test_utility_sums_per_context.py --first test_scores.alpha1.utility.csv --sims similarity.csv --out-csv test_utility_sum_compare_per_context_1.csv --pdf test_utility_sum_compare_per_context_1.pdf
+
+(query_similarity) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/query_similarity$ python3 evaluate_quality.py --in ../bonito_related_exp/test_answers.csv --out test_scores.csv
+
+(ours_score_vs_length) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/ours_score_vs_length$ python3 plot_avg_score_vs_length.py --csv ../query_similarity/test_scores.csv --out avg_score_vs_length.png --ratios ../bonito_related_exp/test_different_presses_duo_rates.csv --csv-utility ../query_similarity/test_scores.alpha1.utility.csv ../query_similarity/test_scores.alpha0.1.utility.csv ../query_similarity/test_scores.alpha10.utility.csv --sims ../bonito_related_exp/similarity.csv
+
+(ours_score_vs_length) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/ours_score_vs_length$ python3 plot_efflen_per_method.py --csv ../query_similarity/test_scores.csv --ratios ../bonito_related_exp/test_different_presses_duo_rates.csv --csv-utility ../query_similarity/test_scores.alpha1.utility.csv ../query_similarity/test_scores.alpha0.1.utility.csv ../query_similarity/test_scores.alpha10.utility.csv --sims ../bonito_related_exp/similarity.csv
+
+(ours_score_vs_length) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/ours_score_vs_length$ python3 best_method_per_question.py --answers ../query_similarity/test_scores.alpha1.utility.csv --out-dir test_best_methods_1
+
+(ours_score_vs_length) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/ours_score_vs_length$ python3 pick_by_max_sim.py --first-dir test_best_methods_1 --second ../bonito_related_exp/similarity.csv --out-dir test_accuracy_vs_similarity_threshold_1
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 sample_rows.py --in ../context_method/longbench_text_qa_summ.csv --out sample20.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ OPENAI_API_KEY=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 python3 generate_qa_pairs.py --in sample20.csv --out enriched_output.csv --model gpt-5
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 clean_questions_csv.py --in enriched_output.csv --out cleaned.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/kvpress$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_1.csv   --out-rates-duo presses_duo_rates.csv   --use kvzip0,duo,kvzip,snapkv --rates-kvzip 0.70,0.50,0.30 --rates-duo 0.70,0.50,0.30 --rates-snapkv 0.7
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn13:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_2.csv   --use snapkv,knorm,think,keydiff --rates-snapkv 0.50,0.30 --rates-knorm 0.70,0.50,0.30 --rates-think 0.5,0.3 --rates-keydiff 0.7
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn13:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_3.csv   --use keydiff --rates-keydiff 0.5,0.3
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csv1 presses_answers_1.csv --csv2 presses_answers_2.csv --csv3 presses_answers_3.csv --out presses_answers.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_quality.py --in presses_answers.csv --out scores.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../bonito_related_exp/calculate_average_quality.py --in scores.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../bonito_related_exp/test_evaluate_utility.py --in scores.csv --duo-rates presses_duo_rates.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 plot_avg_score_vs_length.py --csv scores.csv --ratios presses_duo_rates.csv --sims similarity.csv --csv-utility scores.alpha0.1.utility.csv scores.alpha1.utility.csv scores.alpha10.utility.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 plot_efflen_per_method.py --csv scores.csv --ratios presses_duo_rates.csv --sims similarity.csv --csv-utility scores.alpha0.1.utility.csv scores.alpha1.utility.csv scores.alpha10.utility.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 sample_rows_with_outlier.py --in ../context_method/longbench_text_qa_summ.csv --out sample200.csv --exclude sample20.csv  --n 200
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_4.csv   --out-rates-duo presses_duo_rates_2.csv   --use duo,kvzip --rates-kvzip 0.90,0.80,0.60,0.40,0.20,0.10 --rates-duo 0.90,0.80
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn13:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_5.csv   --out-rates-duo presses_duo_rates_3.csv   --use duo,snapkv --rates-duo 0.60,0.40,0.20,0.10 --rates-snapkv 0.90,0.80,0.60,0.40
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn11:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_6.csv    --use snapkv,knorm --rates-snapkv 0.20,0.10 --rates-knorm 0.90,0.80,0.60,0.40,0.20
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_7.csv   --use knorm,keydiff,think --rates-knorm 0.10 --rates-keydiff 0.90,0.80,0.60,0.40,0.20,0.10 --rates-think 0.10
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py   --in cleaned.csv   --out presses_answers_8.csv   --use think --rates-think 0.40,0.20
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 clean_questions_csv.py --in enriched_output_200.csv --out cleaned_140.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs presses_answers_1.csv presses_answers_2.csv presses_answers_3.csv presses_answers_4.csv presses_answers_5.csv presses_answers_6.csv presses_answers_7.csv presses_answers_8.csv --out presses_answers_more_rates.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../query_similarity/evaluate_quality.py --in presses_answers_more_rates.csv --out relative_scores.csv --remove-answers
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../bonito_related_exp/calculate_average_quality.py --in relative_scores.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 combine_rates.py presses_duo_rates.csv presses_duo_rates_2.csv presses_duo_rates_3.csv --out presses_duo_more_rates.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../bonito_related_exp/test_evaluate_utility.py --in relative_scores.csv --duo-rates presses_duo_more_rates.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 plot_avg_score_vs_length.py --csv relative_scores.csv --ratios presses_duo_more_rates.csv --sims similarity.csv --csv-utility relative_scores.alpha0.1.utility.csv relative_scores.alpha1.utility.csv relative_scores.alpha10.utility.csv --out relative_scores/no_threshold.png --out-noc relative_scores/threshold.png
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 plot_efflen_per_method.py --csv relative_scores.csv --ratios presses_duo_more_rates.csv --sims similarity.csv --csv-utility relative_scores.alpha0.1.utility.csv relative_scores.alpha1.utility.csv relative_scores.alpha10.utility.csv --out-pdf relative_scores/no_threshold.pdf --out-pdf-noc relative_scores/threshold.pdf
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../ours_score_vs_length/best_method_per_question.py --answers relative_scores.alpha1.utility.csv --out-dir best_methods_1
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../ours_score_vs_length/pick_by_max_sim.py --first-dir best_methods_1 --second similarity.csv --out-dir accuracy_vs_similarity_threshold_1
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../bonito_related_exp/best_method_per_question.py --answers relative_scores.alpha1.utility.csv --out best_methods_1.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../ours_score_vs_length/pick_by_max_sim.py --first best_methods_1.csv --second similarity.csv --out-dir acc_vs_sim_method_1
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 utility_sums.py --first relative_scores.alpha1.utility.csv --sims similarity.csv --plot utility_sum_1.png
+
+(find_important_tokens) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/find_important_tokens$ CUDA_VISIBLE_DEVICES=0 python3 run_kvpress_comprehensive.py --in ../openai_generated_questions/cleaned.csv --out answers.csv --use kvzip0 --row-index 13
+
+(find_important_tokens) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/find_important_tokens$ bash att_matrix_for_all.sh
+
+(find_important_tokens) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/find_important_tokens$ bash p80_csvs1.sh
+
+(find_important_tokens) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/find_important_tokens$ python3 p80_vs_rate.py --ratio-dir p80_csvs --best-dir ../openai_generated_questions/best_methods_1 --output-dir p80_vs_rate --context-csv ../openai_generated_questions/cleaned.csv 
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ../bonito_related_exp/test_evaluate_utility.py --in relative_scores.csv --duo-rates presses_duo_more_rates.csv --alphas 0.3 0.6 0,9
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 plot_avg_score_vs_length_wo_duo.py --csv relative_scores.csv --csv-utility relative_scores.alpha0.1.utility.csv relative_scores.alpha0.3.utility.csv relative_scores.alpha0.6.utility.csv relative_scores.alpha0.9.utility.csv relative_scores.alpha1.utility.csv relative_scores.alpha10.utility.csv --out relative_scores/no_threshold_wo_duo.png
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 plot_avg_score_vs_ttft.py --csv relative_scores.csv --csv-utility relative_scores.alpha0.1.utility.csv relative_scores.alpha0.3.utility.csv relative_scores.alpha0.6.utility.csv relative_scores.alpha0.9.utility.csv relative_scores.alpha1.utility.csv relative_scores.alpha10.utility.csv --out relative_scores/avg_score_vs_ttft.png --length-threshold 75156
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 plot_avg_score_vs_length_train.py --csv relative_scores.csv --csv-utility relative_scores.alpha0.1.utility.csv relative_scores.alpha0.3.utility.csv relative_scores.alpha0.6.utility.csv relative_scores.alpha0.9.utility.csv relative_scores.alpha1.utility.csv relative_scores.alpha10.utility.csv --out relative_scores/simulation_length.png --train-ratio 0.9
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 simulation.py --csv relative_scores.csv --csv-utility relative_scores.alpha0.1.utility.csv relative_scores.alpha0.3.utility.csv relative_scores.alpha0.6.utility.csv relative_scores.alpha0.9.utility.csv relative_scores.alpha1.utility.csv relative_scores.alpha10.utility.csv --out relative_scores/simulation.png --length-threshold 74070 --train-ratio 0.9
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in cleaned_140.csv --out results_140/presses_answers_1.csv --use keydiff --rates-keydiff 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in cleaned_140.csv --out results_140/presses_answers_2.csv --use knorm --rates-knorm 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in cleaned_140.csv --out results_140/presses_answers_3.csv --use kvzip --rates-kvzip 0.90,0.80,0.70,0.60,0.50,0.40,0.30
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in cleaned_140.csv --out results_140/presses_answers_4.csv --use snapkv --rates-snapkv 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in cleaned_140.csv --out results_140/presses_answers_5.csv --use kvzip0,keydiff,knorm,kvzip,snapkv --rates-keydiff 0.10 --rates-knorm 0.10 --rates-kvzip 0.20,0.10 --rates-snapkv 0.10
+
+(context_method) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/context_method$ python3 pick_longbench.py --subsets narrativeqa qasper multifieldqa_en hotpotqa 2wikimqa musique gov_report qmsum multi_news trec triviaqa samsum   --total 1000 --out ../openai_generated_questions/results_140/longbench_text_qa_summ.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 sample_rows_with_outlier.py --in results_140/longbench_text_qa_summ.csv --out results_140/sample200_more.csv --exclude sample20.csv sample200.csv  --n 200
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ OPENAI_API_KEY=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 python3 generate_qa_pairs.py --in results_140/sample200_more.csv --out results_140/enriched_output_200_more.csv --model gpt-5
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 clean_questions_csv.py --in results_140/enriched_output_200_more.csv --out results_140/cleaned_200.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 results_140/delete_row.py     --in results_140/cleaned_200.csv     --out results_140/cleaned_197.csv     --dataset multifieldqa_en     --index 132
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_2_139/presses_answers_1.csv results_2_139/presses_answers_2.csv results_2_139/presses_answers_3.csv results_2_139/presses_answers_4.csv results_2_139/presses_answers_5.csv --out results_2_139/presses_answers_combined.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_relative_quality.py --in results_2_139/presses_answers_combined.csv --out results_2_139/relative_scores.csv --remove-answers
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_relative_scores.py --inputs results_1_19/relative_scores.csv results_2_139/relative_scores.csv --out results_2_139/relative_scores_merged.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ OPENAI_API_KEY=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 python3 generate_more_questions.py --in results_1_19/cleaned.csv --out results_1_19/enriched_output_more.csv --model gpt-5 --new 50
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_1_more.csv --use keydiff --rates-keydiff 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20 --start-question-id 51 --end-question-id 100
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_2_more.csv --use knorm --rates-knorm 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20 --start-question-id 51 --end-question-id 100
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_3_more.csv --use kvzip --rates-kvzip 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20 --start-question-id 51 --end-question-id 100
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_4_more.csv --use snapkv --rates-snapkv 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20 --start-question-id 51 --end-question-id 100
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_5_more.csv --use kvzip0,keydiff,knorm,kvzip,snapkv --rates-keydiff 0.10 --rates-knorm 0.10 --rates-kvzip 0.10 --rates-snapkv 0.10 --start-question-id 51 --end-question-id 100
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_1_19/presses_answers_1_more.csv results_1_19/presses_answers_2_more.csv results_1_19/presses_answers_3_more.csv results_1_19/presses_answers_4_more.csv results_1_19/presses_answers_5_more.csv --out results_1_19/presses_answers_combined_more.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_relative_quality.py --in results_1_19/presses_answers_combined_more.csv --out results_1_19/relative_scores_more.csv --remove-answers
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_relative_scores.py --inputs results_1_19/relative_scores.csv results_1_19/relative_scores_more.csv --out results_1_19/relative_scores_all100.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ OPENAI_API_KEY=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 python3 generate_answers.py --in results_1_19/enriched_output_more.csv --out results_1_19/enriched_output_more_with_answers.csv --model gpt-5 --start-question-id 51 --end-question-id 100
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_1_19/presses_answers_combined_more.csv results_1_19/enriched_output_more_with_answers.csv  results_1_19/presses_answers_more_rates.csv --out results_1_19/presses_answers_combined_more_with_answers.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 archive/remove_context_questions.py --in results_1_19/presses_answers_combined_more_with_answers.csv --out results_1_19/presses_answers_final.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_quality.py --in results_1_19/presses_answers_final.csv --out results_1_19/absolute_scores.csv
+
+(LMCache) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/LMCache$ vllm serve meta-llama/Llama-3.1-8B-Instruct
+
+(LMCache) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/end_to_end/pre_process$ python3 count_tokens.py --in ../../openai_generated_questions/results_1_19/enriched_output_more.csv --out tokens_1_19.csv
+
+(LMCache) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/end_to_end/pre_process$ python3 pick_best_methods.py --in ../../openai_generated_questions/results_1_19/relative_scores_all100.csv --out scores_1_19.csv --num-training-questions 50
+
+(LMCache) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/end_to_end/pre_process$ python3 build_questions.py   --csv1 tokens_1_19.csv   --csv2 scores_1_19.csv   --out workload_1_19.csv   --num-training-questions 50   --num-testing-questions 50
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 overwrite_length.py results_1_19/relative_scores_all100.csv ../end_to_end/pre_process/tokens_1_19.csv -o results_1_19/relative_scores_final.csv
+
+(LMCache) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/end_to_end$ python3 initial_requests.py
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_3_197/cleaned_197.csv --out results_3_197/presses_answers_2.csv --use knorm --rates-knorm 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20 --start-question-id 1 --end-question-id 50
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ CUDA_VISIBLE_DEVICES=1,2,3,4,5,6,7 python3 run_kvpress_comprehensive.py --in results_3_197/cleaned_197.csv --out results_3_197/presses_answers_3.csv --use kvzip --rates-kvzip 0.90,0.80,0.70,0.60,0.50,0.40,0.30 --start-question-id 1 --end-question-id 50
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_3_197/cleaned_197.csv --out results_3_197/presses_answers_1.csv --use keydiff --rates-keydiff 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.2 --start-question-id 1 --end-question-id 50
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_3_197/cleaned_197.csv --out results_3_197/presses_answers_4.csv --use snapkv --rates-snapkv 0.90,0.80,0.70,0.60,0.50,0.40,0.30,0.20 --start-question-id 1 --end-question-id 50
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ CUDA_VISIBLE_DEVICES=4,5,6,7 python3 run_kvpress_comprehensive.py --in results_3_197/cleaned_197.csv --out results_3_197/presses_answers_5.csv --use kvzip0,keydiff,kvzip --rates-keydiff 0.10 --rates-kvzip 0.2,0.10 --start-question-id 1 --end-question-id 50 --resume
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ CUDA_VISIBLE_DEVICES=2,3 python3 run_kvpress_comprehensive.py --in results_3_197/cleaned_197.csv --out results_3_197/presses_answers_6.csv --use knorm,snapkv --rates-knorm 0.10 --rates-snapkv 0.10 --start-question-id 1 --end-question-id 50 --resume
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_h2o.csv --use h2o --rates-h2o=0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8 --start-question-id 51 --end-question-id 100 --out-rates-h2o results_1_19/presses_rates_h2o.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_1_19/presses_answers_final.csv results_1_19/presses_answers_h2o.csv --out results_1_19/presses_answers_final_with_h2o.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_quality.py --in results_1_19/presses_answers_final_with_h2o.csv --out results_1_19/relative_scores_final_with_h2o.csv --use-base
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_2_139/cleaned_140.csv --out results_2_139/presses_answers_h2o.csv --use h2o --rates-h2o=0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 --start-question-id 46 --end-question-id 50 --out-rates-h2o results_2_139/presses_rates_h2o.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_h2o_46to50.csv --use h2o --rates-h2o=0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 --start-question-id 46 --end-question-id 50 --out-rates-h2o results_1_19/presses_rates_h2o_46to50.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_2_139/presses_answers_combined.csv results_2_139/presses_answers_h2o.csv --out results_2_139/presses_answers_combined_with_h2o.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_1_19/presses_answers_final_with_h2o.csv results_1_19/presses_answers_h2o_46to50.csv --out results_1_19/presses_answers_combined_with_h2o_46to50.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_quality.py --in results_2_139/presses_answers_combined_with_h2o.csv --out results_2_139/relative_scores_with_h2o.csv --use-base
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_quality.py --in results_1_19/presses_answers_combined_with_h2o_46to50.csv --out results_1_19/relative_scores_final_with_h2o_46to50.csv --use-base
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_relative_scores.py --inputs results_1_19/relative_scores_final_with_h2o_46to50.csv results_2_139/relative_scores_with_h2o.csv --out results_2_139/relative_scores_merged_with_h2o.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_relative_scores.py --inputs results_2_139/presses_rates_h2o.csv results_1_19/presses_rates_h2o_46to50.csv --out results_2_139/presses_rates_h2o_merged.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_1_19/enriched_output_more.csv --out results_1_19/presses_answers_h2o_46to50_higher.csv --use h2o --rates-h2o=0.92,0.93,0.94,0.95,0.96,0.97,0.98,0.99 --start-question-id 46 --end-question-id 50 --out-rates-h2o results_1_19/presses_rates_h2o_46to50_higher.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 run_kvpress_comprehensive.py --in results_2_139/cleaned_140.csv --out results_2_139/presses_answers_h2o_higher.csv --use h2o --rates-h2o=0.92,0.93,0.94,0.95,0.96,0.97,0.98,0.99 --start-question-id 46 --end-question-id 50 --out-rates-h2o results_2_139/presses_rates_h2o_higher.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_1_19/presses_answers_combined_with_h2o_46to50.csv results_1_19/presses_answers_h2o_46to50_higher.csv --out results_1_19/presses_answers_combined_with_h2o_46to50_higher.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 test_combine_csvs.py --csvs results_2_139/presses_answers_combined_with_h2o.csv results_2_139/presses_answers_h2o_higher.csv --out results_2_139/presses_answers_combined_with_h2o_higher.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_quality.py --in results_1_19/presses_answers_combined_with_h2o_46to50_higher.csv --out results_1_19/relative_scores_final_with_h2o_46to50_higher.csv --use-base
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 evaluate_quality.py --in results_2_139/presses_answers_combined_with_h2o_higher.csv --out results_2_139/relative_scores_with_h2o_higher.csv --use-base
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_relative_scores.py --inputs results_1_19/relative_scores_final_with_h2o_46to50_higher.csv results_2_139/relative_scores_with_h2o_higher.csv --out results_2_139/relative_scores_merged_with_h2o_higher.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_relative_scores.py --inputs results_2_139/presses_rates_h2o_higher.csv results_1_19/presses_rates_h2o_46to50_higher.csv --out results_2_139/presses_rates_h2o_merged_higher.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_relative_scores.py --inputs results_2_139/presses_rates_h2o_merged.csv results_2_139/presses_rates_h2o_merged_higher.csv --out results_2_139/presses_rates_h2o_merged_with_higher.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_csvs.py --inputs results_1_19/sample20.csv results_2_139/sample200.csv results_3_197/sample200_more.csv --out summary/sample360.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ OPENAI_API_KEY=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 python3 generate_scripts/generate_summaries.py --in summary/sample360.csv --out summary/enriched_output_360.csv --model gpt-5
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_csvs.py --inputs results_1_19/enriched_output_more_with_answers.csv results_2_139/cleaned_140.csv results_3_197/cleaned_197.csv --out qa/enriched_output_355.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_qa_and_summary_answers.py --csv1 models/scores_llama8b_summary.csv --csv2 results_3_197/presses_scores_1and2and3.csv --out models/scores_llama8b.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 ./models/llama8b_impress_dummy/extract_base_answers.py --in results_1_19/presses_answers_combined_with_h2o_46to50_higher.csv --out models/llama8b_impress_dummy/presses_kvzip0.csv
+
+(openai_generated_questions) tensormesh@GPU-H100-lccn12:~/shaotingf/cacheserve/openai_generated_questions$ python3 merge_csvs.py --input_dir models/llama8b_impress_dummy --out models/llama8b_impress_dummy/answers.csv

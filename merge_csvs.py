@@ -343,17 +343,26 @@ def main():
                 v = row[c]
                 if pd.isna(v):
                     continue
-                if isinstance(v, str) and v.strip() == "":
-                    continue
-                vals.append(v)
+                if isinstance(v, str):
+                    if v.strip() == "":
+                        continue
+                    v_norm = v.strip()
+                else:
+                    v_norm = v
+                vals.append(v_norm)
 
             if len(vals) == 0:
                 # No non-empty values: keep empty string
                 return ""
-            if len(vals) == 1:
+
+            # 去重后的值集合
+            uniq = set(vals)
+
+            if len(uniq) == 1:
+                # 所有非空值完全一致 → 保留这个值
                 return vals[0]
 
-            # More than one non-empty: violate "only one non-empty" rule
+            # 有多个不同的非空值 → 违反「只允许一个答案」规则
             idx = row.name
             if isinstance(idx, tuple) and len(idx) == 2:
                 ds, idx_in_ds = idx
@@ -361,9 +370,10 @@ def main():
                 ds, idx_in_ds = idx, "<unknown>"
 
             raise ValueError(
-                f"Row (dataset={ds}, index_in_dataset={idx_in_ds}) has multiple non-empty values "
-                f"for base_answer{qid}: {[(c, row[c]) for c in cols]}"
+                f"Row (dataset={ds}, index_in_dataset={idx_in_ds}) has conflicting "
+                f"non-empty values for base_answer{qid}: {[(c, row[c]) for c in cols]}"
             )
+
 
         final_col = f"base_answer{qid}"
         base[final_col] = base[cols].apply(resolve_base_answer_row, axis=1)

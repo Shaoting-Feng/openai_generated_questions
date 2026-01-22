@@ -21,6 +21,7 @@ WINDOW_LATENCY = 10
 # Colors
 COLOR_WITH = 'tab:blue'      # 蓝色系
 COLOR_WITHOUT = 'tab:orange' # 橙色系
+COLOR_UPDATE = 'red'         # Color for the update period background
 
 print(f"Configuration: Score Window = {WINDOW_SCORE}, Latency Window = {WINDOW_LATENCY}")
 
@@ -34,19 +35,18 @@ df4 = pd.read_csv(file_4_path, low_memory=False)
 # --- PREPARE DATA ---
 
 # 1. Parse Timestamps
-if 'timestamp' in df3.columns:
-    df3['timestamp'] = pd.to_datetime(df3['timestamp'])
-else:
-    df3['timestamp'] = df3.index
-
-if 'timestamp' in df4.columns:
-    df4['timestamp'] = pd.to_datetime(df4['timestamp'])
-else:
-    df4['timestamp'] = df4.index
+# Apply the parsing logic from the original script
+for df in [df3, df4]:
+    if 'timestamp' in df.columns:
+        df['timestamp'] = pd.to_datetime(df['timestamp'])
+    else:
+        # Assuming index is a proxy for time if 'timestamp' is missing
+        df['timestamp'] = df.index
 
 # 2. Calculate Composite Metric (Latency)
 for df in [df3, df4]:
     if 'ttft' in df.columns and 'itl' in df.columns:
+        # Original calculation: ttft + 10 * itl
         df['composite'] = df['ttft'] + 10 * df['itl']
     else:
         df['composite'] = 0
@@ -80,72 +80,85 @@ updates_wo = df2['is_update_entry'].iloc[:limit_wo]
 
 print(f"Data prepared (First 50%). Generating plot...")
 
-# --- GENERATE PLOT ---
+# --- GENERATE PLOT (2 Rows, 1 Column) ---
 
-# Long plot format
-fig, ax1 = plt.subplots(figsize=(24, 7))
-ax2 = ax1.twinx()
+# Create a figure and a set of subplots
+# sharex=True is crucial for time alignment
+fig, (ax_score, ax_latency) = plt.subplots(2, 1, figsize=(24, 10), sharex=True)
+plt.subplots_adjust(hspace=0.1) # Reduce vertical space between subplots
 
-# ==========================================
-# AXIS 1 (LEFT): SCORE (Solid Lines)
-# Window = 60
-# ==========================================
-
+# --- AXIS 1 (TOP): SCORE ---
+# Calculate Moving Averages for Score
 score_w_ma = y_score_w.rolling(window=WINDOW_SCORE).mean()
 score_wo_ma = y_score_wo.rolling(window=WINDOW_SCORE).mean()
 
-# With Cache (Blue, Solid)
-l1, = ax1.plot(x_w, score_w_ma, color=COLOR_WITH, linestyle='-', linewidth=2, label=f'Score: {label_w}')
+# Plot Score lines
+l1, = ax_score.plot(x_w, score_w_ma, color=COLOR_WITH, linestyle='-', linewidth=2, label=f'Score: {label_w}')
+l2, = ax_score.plot(x_wo, score_wo_ma, color=COLOR_WITHOUT, linestyle='-', linewidth=2, label=f'Score: {label_wo}')
 
-# Without Cache (Orange, Solid)
-l2, = ax1.plot(x_wo, score_wo_ma, color=COLOR_WITHOUT, linestyle='-', linewidth=2, label=f'Score: {label_wo}')
-
-# Highlight Updates (Red Background)
+# Highlight Updates (Red Background) - CORRECTED USAGE
 if updates_w.any():
-    ax1.fill_between(x_w, 0, 1, where=updates_w, 
-                     color='red', alpha=0.1, transform=ax1.get_xaxis_transform(),
-                     label='Update Period')
+    # Fill between the y-range 0 and 1, anchored to the X-axis of ax_score
+    ax_score.fill_between(x_w, 0, 1, where=updates_w, 
+                          color=COLOR_UPDATE, alpha=0.1, transform=ax_score.get_xaxis_transform(),
+                          label='Update Period')
 
-# Settings for Left Axis
-ax1.set_ylim(0, 1.02) 
-ax1.set_xlabel('Timestamp', fontsize=12)
-ax1.set_ylabel(f'Score (MA={WINDOW_SCORE})', color='black', fontsize=12, weight='bold')
-ax1.tick_params(axis='y', labelcolor='black')
-ax1.grid(True, linestyle='--', alpha=0.3)
+# Settings for Score Axis
+ax_score.set_ylim(0, 1.02) 
+ax_score.set_ylabel(f'Score (MA={WINDOW_SCORE})', color='black', fontsize=12, weight='bold')
+ax_score.tick_params(axis='y', labelcolor='black')
+ax_score.grid(True, linestyle='--', alpha=0.3)
+ax_score.set_title(f'Performance Metrics Over Time (First 50% of Trace)', fontsize=16)
 
-# ==========================================
-# AXIS 2 (RIGHT): LATENCY (Dashed Lines)
-# Window = 10
-# ==========================================
-
+# --- AXIS 2 (BOTTOM): LATENCY ---
+# Calculate Moving Averages for Latency
 lat_w_ma = y_lat_w.rolling(window=WINDOW_LATENCY).mean()
 lat_wo_ma = y_lat_wo.rolling(window=WINDOW_LATENCY).mean()
 
-# With Cache (Blue, Dashed)
-l3, = ax2.plot(x_w, lat_w_ma, color=COLOR_WITH, linestyle='--', linewidth=1.5, label=f'Lat: {label_w}')
+# Plot Latency lines
+l3, = ax_latency.plot(x_w, lat_w_ma, color=COLOR_WITH, linestyle='--', linewidth=1.5, label=f'Lat: {label_w}')
+l4, = ax_latency.plot(x_wo, lat_wo_ma, color=COLOR_WITHOUT, linestyle='--', linewidth=1.5, label=f'Lat: {label_wo}')
 
-# Without Cache (Orange, Dashed)
-l4, = ax2.plot(x_wo, lat_wo_ma, color=COLOR_WITHOUT, linestyle='--', linewidth=1.5, label=f'Lat: {label_wo}')
+# Highlight Updates (Red Background) - CRUCIAL FIX: Use ax_latency.get_xaxis_transform()
+if updates_w.any():
+    # Fill between the y-range 0 and 1, anchored to the X-axis of ax_latency
+    # This correctly spans the height of the latency plot (y=0 to y=1 normalized)
+    ax_latency.fill_between(x_w, 0, 1, where=updates_w, 
+                            color=COLOR_UPDATE, alpha=0.1, transform=ax_latency.get_xaxis_transform(),
+                            # Use a non-legend label here to avoid duplication in the final legend
+                            label='_nolegend_')
 
-# Settings for Right Axis
-ax2.set_ylim(0, 8)
-ax2.set_ylabel(f'Latency (MA={WINDOW_LATENCY})', color='black', fontsize=12, weight='bold')
-ax2.tick_params(axis='y', labelcolor='black')
+# Settings for Latency Axis
+ax_latency.set_ylim(0, 8)
+ax_latency.set_xlabel('Timestamp', fontsize=12)
+ax_latency.set_ylabel(f'Latency (MA={WINDOW_LATENCY})', color='black', fontsize=12, weight='bold')
+ax_latency.tick_params(axis='y', labelcolor='black')
+ax_latency.grid(True, linestyle='--', alpha=0.3)
 
 # --- COMBINED LEGEND ---
-# Manually ordering logic: Group by With Cache then Without Cache
+# Get lines/labels from both subplots for a unified legend
 lines = [l1, l3, l2, l4]
-labels = [l.get_label() for l in lines]
+# Sort for a clean legend: Score W, Lat W, Score WO, Lat WO
+lines_sorted = [l1, l2, l3, l4]
+labels = [l.get_label() for l in lines_sorted]
 
-ax1.legend(lines, labels, loc='center right', framealpha=0.9, bbox_to_anchor=(0.98, 0.5))
+# Add the Update Period to the legend manually from ax_score
+# Create a dummy line for the legend entry for the update period
+from matplotlib.lines import Line2D
+update_patch = Line2D([0], [0], color=COLOR_UPDATE, linewidth=0, marker='s', 
+                      markersize=10, markerfacecolor=COLOR_UPDATE, alpha=0.2, label='Update Period')
+lines_sorted.append(update_patch)
+labels.append('Update Period')
 
-plt.title(f'Color by Experiment: Blue={label_w}, Orange={label_wo}\nSolid=Score, Dashed=Latency', fontsize=16)
-plt.tight_layout()
+# Place the legend on the top subplot (ax_score)
+ax_score.legend(lines_sorted, labels, loc='upper right', framealpha=0.9, fontsize=10)
+
+plt.tight_layout(rect=[0, 0.03, 1, 0.98]) # Adjust layout to make room for title
 
 # --- SAVE ---
-filename = 'mixed_window_color_by_type.png'
+filename = 'mixed_window_2_row_plot.png'
 plt.savefig(filename)
 print(f"Saved: {filename}")
 plt.close(fig)
 
-print("Done! Plot generated with unified color scheme.")
+print("Done! Plot generated with 2-row subplot structure and correct update periods.")
