@@ -1,0 +1,124 @@
+##################### Config Start #####################
+TOKENS_TO_GB = 0.1221 / 1000.0
+INPUT_CSV = "models/llama8b/scores_tokens_1and2.csv"
+TRAIN_QS = list(range(1, 51))
+METHOD_RATES = {
+    "snapkv":  [0.1, 0.2, 0.4, 0.6, 0.8, 0.9],
+    "knorm":   [0.1, 0.2, 0.4, 0.6, 0.8, 0.9],
+    "keydiff": [0.1, 0.2, 0.4, 0.6, 0.8, 0.9],
+}
+TTFT_CSV = "../end_to_end/speed_profile_llama8b.csv"
+ALPHAS = [0.05, 0.25, 0.35, 0.5, 0.6, 1.7, 2.7]
+QUESTION_IDS = list(range(51, 101))
+MODEL = "meta-llama/Llama-3.1-8B-Instruct"
+NUM_LAYERS = 32      # 输入仍有 layer 目录，但逻辑已是 chunk 粒度
+PROFILE_OVERHEAD = 3.0 / 16.0   # 每个 token 的 profile 占比
+RATE_DIRS = [
+    "positions/Meta-Llama-3p1-8B-Instruct/r0p9",
+    "positions/Meta-Llama-3p1-8B-Instruct/r0p97",
+    "positions/Meta-Llama-3p1-8B-Instruct/r0p99",
+    "positions/Meta-Llama-3p1-8B-Instruct/r0p995",
+    "positions/Meta-Llama-3p1-8B-Instruct/r0p999",
+]
+RANDOM_SEED = 150
+##################### Config End #####################
+
+##################### Config Start #####################
+TOKENS_TO_GB = 0.1221 / 1000.0
+INPUT_CSV = "models/mistral7b/scores_tokens_1and2.csv"
+TRAIN_QS = list(range(1, 51))
+METHOD_RATES = {
+    "snapkv":  [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+    "knorm":   [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+    "keydiff": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+}
+TTFT_CSV = "../end_to_end/speed_profile_mistral7b.csv"
+ALPHAS = [0.1, 0.3, 0.5, 1, 1.7, 2.3]
+QUESTION_IDS = list(range(51, 101))
+MODEL = "mistralai/Mistral-7B-Instruct-v0.3"
+NUM_LAYERS = 32      # 输入仍有 layer 目录，但逻辑已是 chunk 粒度
+PROFILE_OVERHEAD = 3.0 / 16.0   # 每个 token 的 profile 占比
+RATE_DIRS = [
+    "positions/Mistral-7B-Instruct-v0p3/r0p9",
+    "positions/Mistral-7B-Instruct-v0p3/r0p97",
+    "positions/Mistral-7B-Instruct-v0p3/r0p99",
+    "positions/Mistral-7B-Instruct-v0p3/r0p995",
+    "positions/Mistral-7B-Instruct-v0p3/r0p999",
+]
+RANDOM_SEED = 150
+##################### Config End #####################
+
+##################### Config Start #####################
+TOKENS_TO_GB = 0.1831 / 1000.0
+INPUT_CSV = "models/qwen14b/scores_tokens_1and2.csv"
+TRAIN_QS = list(range(1, 51))
+METHOD_RATES = {
+    "snapkv":  [0.1, 0.4, 0.6, 0.9],
+    "knorm":   [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+    "keydiff": [0.1, 0.4, 0.6, 0.8, 0.9],
+}
+TTFT_CSV = "../end_to_end/speed_profile_qwen14b.csv"
+ALPHAS = [0.2, 0.42, 0.8, 1.8, 2.7]
+QUESTION_IDS = list(range(51, 101))
+MODEL = "Qwen/Qwen2.5-14B-Instruct"
+NUM_LAYERS = 48
+PROFILE_OVERHEAD = 3.0 / 16.0   # 每个 token 的 profile 占比
+RATE_DIRS = [
+    "positions/Qwen2p5-14B-Instruct/r0p95",
+    "positions/Qwen2p5-14B-Instruct/r0p97",
+    "positions/Qwen2p5-14B-Instruct/r0p99",
+    "positions/Qwen2p5-14B-Instruct/r0p995",
+    "positions/Qwen2p5-14B-Instruct/r0p999",
+]
+RANDOM_SEED = 150
+##################### Config End #####################
+
+##################### Config Start #####################
+TOKENS_TO_GB = 0.0915 / 1000
+INPUT_CSV = "models/qwen30b/scores_tokens.csv"
+TRAIN_QS = list(range(1, 51))
+METHOD_RATES = {
+    "snapkv":  [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9],
+    "knorm":   [0.1, 0.2, 0.4, 0.6, 0.7, 0.8, 0.9],
+    "keydiff": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+}
+TTFT_CSV = "../end_to_end/speed_profile_qwen30b.csv"
+ALPHAS = [0.1, 0.2, 0.3, 0.5, 0.7, 1.4]
+QUESTION_IDS = list(range(51, 101))
+MODEL = "Qwen/Qwen3-30B-A3B-Instruct-2507"
+NUM_LAYERS = 48
+PROFILE_OVERHEAD = 3.0 / 16.0   # 每个 token 的 profile 占比
+RATE_DIRS = [
+    "positions/Qwen3-30B-A3B-Instruct-2507/r0p95",
+    "positions/Qwen3-30B-A3B-Instruct-2507/r0p97",
+    "positions/Qwen3-30B-A3B-Instruct-2507/r0p985",
+    "positions/Qwen3-30B-A3B-Instruct-2507/r0p995",
+    "positions/Qwen3-30B-A3B-Instruct-2507/r0p999",
+]
+RANDOM_SEED = 150
+##################### Config End #####################
+
+##################### Config Start #####################
+TOKENS_TO_GB = 0.4883 / 1000
+INPUT_CSV = "models/longchat7b/scores_tokens.csv"
+TRAIN_QS = list(range(1, 51))
+METHOD_RATES = {
+    "snapkv":  [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9],
+    "knorm":   [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9],
+    "keydiff": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.9],
+}
+TTFT_CSV = "../end_to_end/speed_profile_longchat7b.csv"
+ALPHAS = [0.1, 0.15, 0.3, 0.5, 0.7, 0.8]
+QUESTION_IDS = list(range(51, 101))
+MODEL = "lmsys/longchat-7b-v1.5-32k"
+NUM_LAYERS = 32
+PROFILE_OVERHEAD = 3.0 / 64   # 每个 token 的 profile 占比
+RATE_DIRS = [
+    "positions/longchat-7b-v1p5-32k/r0p95",
+    "positions/longchat-7b-v1p5-32k/r0p97",
+    "positions/longchat-7b-v1p5-32k/r0p99",
+    "positions/longchat-7b-v1p5-32k/r0p995",
+    "positions/longchat-7b-v1p5-32k/r0p999",
+]
+RANDOM_SEED = 150
+##################### Config End #####################
