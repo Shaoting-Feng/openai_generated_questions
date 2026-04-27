@@ -192,11 +192,17 @@ def ttft(params: Dict[str, Tuple[float, float]], device: str,
 def run_ours(size_score_df: pd.DataFrame, scores_df: pd.DataFrame,
              test_qs: List[int], alphas: List[float],
              cpu_gb: float, ssd_gb: float,
-             ttft_params: Dict[str, Tuple[float, float]]) -> pd.DataFrame:
+             ttft_params: Dict[str, Tuple[float, float]],
+             label: str = "ours") -> pd.DataFrame:
     """
     For each alpha: assign each context to (device, rate) using the
-    StorageManager policy (profiled on train_qs), then evaluate mean F1 on
-    test_qs. Returns DataFrame with rows: {alpha, total_ttft, avg_score}.
+    StorageManager policy driven by scores in size_score_df (profiled on
+    whichever question set size_score_df was built from), then evaluate
+    mean F1 on test_qs. Returns DataFrame with rows: {alpha, total_ttft, avg_score}.
+
+    When size_score_df is built from train_qs, this yields the "ours" curve.
+    When size_score_df is built from test_qs, this yields the "oracle" upper
+    bound (perfect profiling transfer).
     """
     sys.path.insert(0, str(REPO_ROOT.parent))  # so `end_to_end.components` is importable
     from end_to_end.components import Object, StorageManager
@@ -288,7 +294,7 @@ def run_ours(size_score_df: pd.DataFrame, scores_df: pd.DataFrame,
         total_ttft *= nq  # one context × nq questions
         avg_score = float(np.mean(score_list)) if score_list else float("nan")
         results.append({"alpha": alpha, "total_ttft": total_ttft, "avg_score": avg_score})
-        print(f"  ours alpha={alpha}: ttft={total_ttft:.2f}s avg_score={avg_score:.4f}")
+        print(f"  {label} alpha={alpha}: ttft={total_ttft:.2f}s avg_score={avg_score:.4f}")
 
     return pd.DataFrame(results).sort_values("alpha").reset_index(drop=True)
 
@@ -396,10 +402,13 @@ def run_baselines(size_score_df: pd.DataFrame, scores_df: pd.DataFrame,
 # ============================== Plotting ==============================
 
 def make_plot(ours_df: pd.DataFrame, baselines: Dict[str, pd.DataFrame],
-              title: str, out_png: Path):
+              title: str, out_png: Path,
+              oracle_df: pd.DataFrame = None):
     fig, ax = plt.subplots(figsize=(8, 6))
 
     series = [("ours", ours_df, "o-", "tab:red", 8)]
+    if oracle_df is not None:
+        series.append(("oracle (profile on test)", oracle_df, "o--", "tab:red", 7))
     for name, df in baselines.items():
         if name == "prefill":
             series.append((name, df, "*", "black", 16))
@@ -453,9 +462,16 @@ def run_split(label: str, train_qs: List[int], test_qs: List[int],
     out_sub = OUT_DIR / label
     out_sub.mkdir(parents=True, exist_ok=True)
 
+    # "Ours": profile on train_qs, evaluate on test_qs
     ours_df = run_ours(size_score_df, scores_df, test_qs, ALPHAS,
-                       cpu_gb, ssd_gb, ttft_params)
+                       cpu_gb, ssd_gb, ttft_params, label="ours")
     ours_df.to_csv(out_sub / "ours.csv", index=False)
+
+    # "Oracle": profile on test_qs directly (upper bound for perfect profiling transfer)
+    size_score_df_oracle = build_size_score(scores_df, token_df, test_qs)
+    oracle_df = run_ours(size_score_df_oracle, scores_df, test_qs, ALPHAS,
+                        cpu_gb, ssd_gb, ttft_params, label="oracle")
+    oracle_df.to_csv(out_sub / "oracle.csv", index=False)
 
     baselines = run_baselines(size_score_df, scores_df, test_qs,
                               cpu_gb, ssd_gb, ttft_params)
@@ -463,7 +479,7 @@ def run_split(label: str, train_qs: List[int], test_qs: List[int],
         df.to_csv(out_sub / f"{name}.csv", index=False)
 
     make_plot(ours_df, baselines, f"Quality vs TTFT — {label}",
-              OUT_DIR / f"plot_{label}.png")
+              OUT_DIR / f"plot_{label}.png", oracle_df=oracle_df)
 
 
 # ============================== Main ==============================
