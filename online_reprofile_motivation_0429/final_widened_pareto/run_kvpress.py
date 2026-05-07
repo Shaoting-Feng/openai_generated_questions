@@ -378,8 +378,8 @@ def main():
     ap.add_argument(
         "--in",
         dest="in_csv",
-        default="/home/shaoting/openai_generated_questions/different_part_of_context_0407/output_with_half_questions_181.csv",
-        help="Input CSV path. Defaults to the 181-row half-context pilot CSV.",
+        default="/home/shaoting/openai_generated_questions/online_reprofile_motivation_0429/final_anchored_split/questions_30.csv",
+        help="Input CSV path. Defaults to the shared questions_30.csv in final_anchored_split (same MD5 as widened previously had).",
     )
     ap.add_argument("--out", dest="out_csv", required=True,
                     help="Main output CSV path (answers, base cols; NO context/question*).")

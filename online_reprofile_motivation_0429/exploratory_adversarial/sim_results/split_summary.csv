@@ -1,0 +1,8 @@
+split,max_gap_pp,best_alpha
+needle_front_to_synth_rear,35.47633333333334,20.0
+needle_rear_to_synth_front,32.06772222222223,5.0
+needle_front_to_needle_rear,31.813777777777787,1.0
+synth_front_to_synth_rear,24.055055555555573,0.5
+needle_pool_to_synth_pool,19.599611111111116,2.0
+random_iid,6.466138888888895,2.0
+synth_pool_to_needle_pool,2.7966388888889138,0.05

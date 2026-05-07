@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Multi-tier KV storage simulation for the 181-row half-context pilot
-(different_part_of_context_0407/).
+(00_foundation/).
 
 Ported from ../simulation_multi_tier.ipynb. Differences:
   - Drops the IMPRESS baseline (per instruction).
@@ -20,7 +20,7 @@ Inputs:
   - Context CSV:  output_with_half_questions_181.csv (raw contexts for tokenization)
   - TTFT profile: ../../bandwidth_vs_quality/speed_profile_llama8b.csv
 
-Outputs (in different_part_of_context_0407/sim_results/):
+Outputs (in 00_foundation/sim_results/):
   - tokens_per_context.csv           -- per-context token counts (cached)
   - plot_sequential/                 -- Plot 1 intermediate results
   - plot_random/                     -- Plot 2 intermediate results
@@ -41,7 +41,7 @@ import pandas as pd
 # ============================== Config ==============================
 
 REPO_ROOT = Path("/home/shaoting/openai_generated_questions")
-DATASET_DIR = REPO_ROOT / "different_part_of_context_0407"
+DATASET_DIR = REPO_ROOT / "online_reprofile_motivation_0429" / "00_foundation"
 SCORES_CSV = DATASET_DIR / "scores_0418_f1.csv"
 CONTEXT_CSV = DATASET_DIR / "output_with_half_questions_181.csv"
 TTFT_CSV = REPO_ROOT / "bandwidth_vs_quality/speed_profile_llama8b.csv"

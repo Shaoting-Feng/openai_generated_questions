@@ -35,7 +35,7 @@ import pandas as pd
 
 # ============================== Config ==============================
 
-DATASET_DIR = Path("/home/shaoting/openai_generated_questions/different_part_of_context_0407")
+DATASET_DIR = Path("/home/shaoting/openai_generated_questions/online_reprofile_motivation_0429/00_foundation")
 SCORES_CSV = DATASET_DIR / "scores_0418_f1.csv"
 OUT_DIR = DATASET_DIR / "sim_results" / "half_comparison"
 

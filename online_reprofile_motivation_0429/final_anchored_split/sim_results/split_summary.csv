@@ -1,0 +1,5 @@
+split,max_gap_pp,best_alpha
+halves_1to5_vs_6to10,31.41436666666666,1.0
+extreme_1and2_vs_9and10,30.367083333333344,2.0
+halves_6to10_vs_1to5,16.152316666666657,0.05
+interleaved_odd_vs_even,6.571250000000017,1.0
