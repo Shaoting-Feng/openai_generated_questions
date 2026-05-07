@@ -15,8 +15,8 @@ import sys
 
 csv.field_size_limit(sys.maxsize)
 
-INPUT_CSV = "/home/shaoting/openai_generated_questions/math_0414/lcr_questions.csv"
-OUTPUT_CSV = "/home/shaoting/openai_generated_questions/math_0414/lcr_questions_qa.csv"
+INPUT_CSV = "/home/shaoting/openai_generated_questions/math_0427/math_0414/lcr_questions.csv"
+OUTPUT_CSV = "/home/shaoting/openai_generated_questions/math_0427/math_0414/lcr_questions_qa.csv"
 
 SRC_START = 11  # source columns start at question11
 SRC_END = 20    # source columns end at question20

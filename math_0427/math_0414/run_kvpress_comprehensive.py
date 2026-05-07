@@ -503,7 +503,7 @@ def main():
     ap.add_argument(
         "--in",
         dest="in_csv",
-        default="/home/shaoting/openai_generated_questions/math_0414/lcr_questions_combined.csv",
+        default="/home/shaoting/openai_generated_questions/math_0427/math_0414/lcr_questions_combined.csv",
         help="Input CSV path. Defaults to lcr_questions_combined.csv in this directory.",
     )
     ap.add_argument("--out", dest="out_csv", required=True,
