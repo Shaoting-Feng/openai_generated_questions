@@ -5,3 +5,12 @@ models/qwen30b/answers_1and2_h2o.csv
 models/qwen30b/answers_1and2.csv
 models/qwen30b/answers.csv
 positions
+
+# Python build artifacts
+__pycache__/
+*.pyc
+
+# Qwen3-32B thinking sweep — runtime/transient artifacts.
+# raw/ is intentionally tracked: long sweep, partial results worth preserving.
+qwen3_32b_thinking_0429/__pycache__/
+qwen3_32b_thinking_0429/logs/
