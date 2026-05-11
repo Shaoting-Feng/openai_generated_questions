@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sanity check: SQuAD-F1 of uncompressed gpt-oss-120b answers against the
+"""Sanity check: SQuAD-F1 of uncompressed gpt-oss-20b answers against the
 AA-LCR ground-truth answers. Just reports a distribution; does not drop
 anything. The user wants 'a sense of garbage in / garbage out', not filtering.
 
@@ -89,7 +89,7 @@ def main() -> None:
         return
 
     f1s = out["f1"]
-    print(f"\nNo-garbage check (uncompressed gpt-oss-120b vs AA-LCR ground truth):")
+    print(f"\nNo-garbage check (uncompressed gpt-oss-20b vs AA-LCR ground truth):")
     print(f"  n_pairs            = {len(f1s)}")
     print(f"  mean F1            = {f1s.mean():.3f}")
     print(f"  median F1          = {f1s.median():.3f}")

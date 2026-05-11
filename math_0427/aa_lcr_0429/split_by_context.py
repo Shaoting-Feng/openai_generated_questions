@@ -21,9 +21,9 @@ from pathlib import Path
 csv.field_size_limit(sys.maxsize)
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / "AA-LCR_Dataset.csv"
-OUT_PROFILING = HERE / "profiling.csv"
-OUT_TESTING = HERE / "testing.csv"
+SRC = HERE / "data" / "AA-LCR_Dataset.csv"
+OUT_PROFILING = HERE / "data" / "profiling.csv"
+OUT_TESTING = HERE / "data" / "testing.csv"
 
 
 def main() -> None:

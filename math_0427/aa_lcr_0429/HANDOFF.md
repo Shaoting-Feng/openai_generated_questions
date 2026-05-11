@@ -36,53 +36,49 @@ Per-rate scoring inputs come from running `--use-base` against `output_*.csv`,
 so each per-rate cell is `F1(compressed_answer, uncompressed_answer)`. The
 rate=0 cells become 1.0 by definition; that's the simulator's `score_0p0`.
 
-## Paths inventory (everything to keep)
+## Paths inventory (this directory)
 
 ```
-/home/shaoting/openai_generated_questions/aa_lcr_split/
-├── HANDOFF.md                       (this file)
-├── AA-LCR_Dataset.csv               original 100-question CSV from HF
-├── profiling.csv                    48 rows (questions), 25 contexts shared with testing
-├── testing.csv                      47 rows (questions), 25 contexts shared with profiling
-├── split_by_context.py              how we built profiling/testing
-├── run_aa_lcr_gptoss.py             the runner (updated for FA3 single-shot path)
-├── evaluate_no_garbage.py           SQuAD-F1 vs ground truth on uncompressed answers
-├── simulate.py                      port of simulation_multi_tier.ipynb to Python
-├── run_all.sh                       end-to-end driver (gen → score → simulate)
-├── speed_profile_gptoss120b.csv     approximated linear TTFT model (A, B per device)
-├── speed_profile_gptoss120b.md      derivation notes for the above
-├── logs/                            stdout/stderr from each runner attempt; useful for timing
-└── output_profiling.csv             header only (group 1 was 5/10 done when paused)
+experiments/aa_lcr/
+├── README.md                        — short pointer
+├── HANDOFF.md                       — this file
+├── AA-LCR_Dataset.csv               — original 100-question CSV from HF
+├── profiling.csv                    — 48 rows (questions), 25 contexts shared with testing
+├── testing.csv                      — 47 rows (questions), 25 contexts shared with profiling
+├── split_by_context.py              — how we built profiling/testing from AA-LCR_Dataset.csv
+├── run_aa_lcr_gptoss.py             — the runner (chunked-eager fallback + FA3 single-shot path)
+├── evaluate_no_garbage.py           — SQuAD-F1 vs ground truth on uncompressed answers
+├── evaluate_quality_f1.py           — SQuAD-F1 scorer (replaces *_answer columns with float scores)
+├── simulate.py                      — port of simulation_multi_tier.ipynb to Python
+├── run_all.sh                       — end-to-end driver (gen → score → simulate); honors $ATTN_IMPL
+├── bench_vllm_prefill.py            — measures vLLM prefill TTFT(N) for the speed profile's prefill row
+├── speed_profile_gptoss20b.csv      — linear TTFT model (A, B per device); prefill row from the bench, CPU/SSD/remote rows derived
+├── speed_profile_gptoss20b.md       — derivation notes for the above
+└── lcr/                             — AA-LCR document corpus (230 .txt files, ~13 MB)
 
-/home/shaoting/openai_generated_questions/math_0414/lcr/                 ← AA-LCR document corpus
-/home/shaoting/openai_generated_questions/evaluate_quality_f1.py         ← existing F1 scorer
-/home/shaoting/end_to_end/components.py                                  ← StorageManager + kv_cache_calculator (already has gpt-oss-120b entry, 0.0343/1000 GB/token)
-/home/shaoting/kvpress-gptoss/                                           ← kvpress on the gptoss branch with our SnapKV patch
+The experiment migrated from gpt-oss-120b to gpt-oss-20b for faster
+sweeps; the rest of this document still describes the original 120b
+context. Current canonical model is `openai/gpt-oss-20b`; the 120b
+speed-profile files have been removed.
 ```
 
-If the H200 box is a fresh machine and these aren't present, copy:
+`simulate.py` imports the `StorageManager` from the sibling
+`end_to_end` repo (`../../../end_to_end/components.py`) instead of a
+bundled copy. The path is computed relative to `simulate.py` and
+assumes the two repos sit side-by-side at the same parent directory.
 
-| destination on H200 | source |
-|---|---|
-| `~/openai_generated_questions/aa_lcr_split/` | `/home/shaoting/openai_generated_questions/aa_lcr_split/` (everything) |
-| `~/openai_generated_questions/math_0414/lcr/` | `/home/shaoting/openai_generated_questions/math_0414/lcr/` |
-| `~/openai_generated_questions/evaluate_quality_f1.py` | same |
-| `~/end_to_end/components.py` | `/home/shaoting/end_to_end/components.py` |
-| `~/kvpress-gptoss/` | `/home/shaoting/kvpress-gptoss/` (the gptoss branch checkout, already has the SnapKV half-split RoPE patch as commit `d04ff2a`) |
+The other dependencies remain in-directory: `run_aa_lcr_gptoss.py`
+reads `lcr/` next to itself, `run_all.sh` calls the bundled
+`evaluate_quality_f1.py`. The kvpress package itself comes from the
+parent repo (install with `pip install -e ../..`).
 
-If you'd rather start clean from upstream:
+The kvpress library on this branch carries two commits that matter for
+this experiment:
 
-```bash
-git clone https://github.com/Shaoting-Feng/kvpress.git
-cd kvpress
-git checkout gptoss   # has GPT-OSS support in BasePress + KVzipPress + (our patch) SnapKVPress
-```
-
-The patch we shipped is **`d04ff2a`**: `Patch SnapKVPress for gpt-oss
-half-split RoPE`. It mirrors the KVzipPress fix on the same branch — without
-it, SnapKV's window-attention scoring rotates queries with Llama-style
-`rotate_half`, but gpt-oss uses a half-split rotary, so SnapKV silently
-produces meaningless attention scores at long context. Worth keeping.
+- `befa6ea` — Add GPT-OSS support to BasePress and KVzipPress
+- `d04ff2a` — Patch SnapKVPress for gpt-oss half-split RoPE (mirror of the
+  KVzip fix; without it SnapKV silently produces meaningless attention
+  scores at long context)
 
 ## Stack assumed
 
@@ -174,12 +170,33 @@ chunking). Chunked-eager remains the default fallback.
   post-compression `cache.get_seq_length()` — the kept K/V tensors retain
   their original RoPE-baked positions.
 
-## How to run on H200
+## How to set up on H200
+
+```bash
+# 1. clone the repo (this branch has GPT-OSS-aware kvpress + the experiment)
+git clone -b aa-lcr-experiment https://github.com/Shaoting-Feng/kvpress.git
+cd kvpress
+
+# 2. fresh venv + install
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install -e ".[eval]"
+uv pip install kernels             # FA3 hub kernel needs this
+uv pip install hf_transfer         # faster model download
+
+# 3. download gpt-oss-120b (≈63 GB MXFP4 + bf16; ~15 min on a fast network)
+HF_HUB_ENABLE_HF_TRANSFER=1 hf download openai/gpt-oss-120b
+
+# 4. cd into the experiment
+cd experiments/aa_lcr
+```
+
+## How to run
 
 End-to-end:
 
 ```bash
-cd ~/openai_generated_questions/aa_lcr_split
+cd experiments/aa_lcr
 
 # 1. Generate
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
@@ -201,20 +218,20 @@ python evaluate_no_garbage.py --in output_profiling.csv \
     --out scores_profiling_vs_gt.csv
 
 # 3. F1 scoring vs uncompressed (used by simulator)
-python ../evaluate_quality_f1.py --in output_profiling.csv --out scores_profiling.csv --use-base
-python ../evaluate_quality_f1.py --in output_testing.csv  --out scores_testing.csv  --use-base
+python evaluate_quality_f1.py --in output_profiling.csv --out scores_profiling.csv --use-base
+python evaluate_quality_f1.py --in output_testing.csv  --out scores_testing.csv  --use-base
 
 # 4. Simulate + plot
 python simulate.py
 ```
 
-`run_all.sh` wraps the above (uses chunked-eager defaults; edit
-`run_aa_lcr_gptoss.py` invocations to add `--attn-impl …` for Hopper).
+Or just `ATTN_IMPL=kernels-community/vllm-flash-attn3 ./run_all.sh`.
 
 ## Smoke-test recipe (run this first on H200, ~5 min)
 
 ```bash
-cd ~/openai_generated_questions/aa_lcr_split
+cd experiments/aa_lcr
+mkdir -p logs
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
 python run_aa_lcr_gptoss.py \
     --in profiling.csv \
@@ -233,7 +250,7 @@ profiling+testing sweeps.
 
 ## What success looks like
 
-`intermediate_results/gpt-oss-120b/quality_vs_ttft.png` showing several
+`intermediate_results/gpt-oss-20b/quality_vs_ttft.png` showing several
 curves: an "ours" curve from `simulate.py`'s α-sweep, plus baseline curves
 per (press, rate). The "ours" curve should dominate — at any given TTFT
 budget it should hit higher quality than any single press at a fixed rate.

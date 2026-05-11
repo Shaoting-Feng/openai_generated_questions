@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Port of simulation_multi_tier.ipynb cells {2, 4, 6, 8, 10, 16} to a script,
-adapted for the AA-LCR profiling/testing split on gpt-oss-120b.
+adapted for the AA-LCR profiling/testing split on gpt-oss-20b.
 
-Inputs (under HERE):
+Inputs (under HERE/outputs/):
   scores_profiling.csv   — per-cell F1 scores, profiling questions per context
   scores_testing.csv     — per-cell F1 scores, testing questions per context
-  speed_profile_gptoss120b.csv
+  speed_profile_gptoss20b.csv
 
-Outputs (under HERE/intermediate_results/gpt-oss-120b/):
-  results/ours.csv, results/{method}.csv, results/offload.csv, results/prefill.csv
-  workload/...
-  quality_vs_ttft.png
+Outputs (under HERE/results/):
+  per_method/{method}.csv   — per (method, rate) total_ttft + avg_score
+  per_method/ours.csv       — α-sweep result (the adaptive policy)
+  per_method/offload.csv, per_method/prefill.csv
+  quality_vs_ttft.png       — headline plot
 
 Naming bridge: AA-LCR's (document_category, document_set_id) is treated as
 (dataset, index_in_dataset) so the StorageManager code in components.py works
@@ -30,20 +31,33 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-END_TO_END = Path("/home/shaoting/end_to_end")
-sys.path.append(str(END_TO_END.parent))
-from end_to_end.components import StorageManager, Object  # noqa: E402
+# StorageManager lives in the sibling `end_to_end` repo
+# (<root>/openai_generated_questions/math_0427/aa_lcr_0429/ → <root>/end_to_end/).
+END_TO_END = HERE.parents[2] / "end_to_end"
+sys.path.insert(0, str(END_TO_END))
+from components import StorageManager, Object  # noqa: E402
 
 # =================== Config ===================
-MODEL = "openai/gpt-oss-120b"
-MODEL_DIR = MODEL.split("/")[-1].replace(".", "p")  # "gpt-oss-120b"
+MODEL = "openai/gpt-oss-20b"
+MODEL_DIR = MODEL.split("/")[-1].replace(".", "p")  # "gpt-oss-20b"
 
-SCORES_PROFILING = HERE / "scores_profiling.csv"
-SCORES_TESTING = HERE / "scores_testing.csv"
-TTFT_CSV = HERE / "speed_profile_gptoss120b.csv"
+SCORES_PROFILING = HERE / "outputs" / "scores_profiling.csv"
+SCORES_TESTING = HERE / "outputs" / "scores_testing.csv"
+TTFT_CSV = HERE / "outputs" / "speed_profile_gptoss20b.csv"
 
-# gb_per_token from end_to_end/components.py for openai/gpt-oss-120b
-TOKENS_TO_GB = 0.0343 / 1000.0
+# gb_per_token assumes a vLLM serving deployment, which uses a hybrid KV cache
+# manager that caps each sliding-window layer at sliding_window_size=128 tokens
+# (vLLM docs: docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager). For
+# gpt-oss-20b that means only the 12 full-attention layers' KV cache grows
+# with context; the 12 sliding-window layers contribute a constant ~3 MB per
+# request that is folded into the device-specific B offsets.
+# Per-token bytes (full-attention layers, bf16):
+#   12 layers * 2 (K,V) * 8 kv_heads * 64 head_dim * 2 B = 24 576 B/token
+#   = 0.0229 / 1000 GB/token
+# press.compression_ratio is still effectively the whole-cache rate because
+# the constant sliding contribution is negligible at long context (3 MB vs
+# multi-GB full-attn cache).
+TOKENS_TO_GB = 0.0229 / 1000.0
 
 METHOD_RATES = {
     "snapkv":  [0.3, 0.6, 0.9],
@@ -52,9 +66,8 @@ METHOD_RATES = {
 }
 ALL_RATES = sorted({r for rs in METHOD_RATES.values() for r in rs})
 
-INTER_DIR = HERE / "intermediate_results" / MODEL_DIR
-RESULTS_DIR = INTER_DIR / "results"
-WORKLOAD_DIR = INTER_DIR / "workload"
+RESULTS_DIR = HERE / "results"
+PER_METHOD_DIR = RESULTS_DIR / "per_method"
 
 
 def rate_to_suffix(r: float) -> str:
@@ -164,7 +177,7 @@ def pick_alphas(size_score_df: pd.DataFrame, ttft_params: pd.DataFrame) -> list[
     a_remote = float(ttft_p.loc["remote", "A"])
     b_remote = float(ttft_p.loc["remote", "B"])
     midpoint = a_remote * typical_tokens + b_remote
-    alphas = sorted(round(midpoint * f, 4) for f in (0.1, 0.3, 1.0, 3.0, 10.0))
+    alphas = sorted({round(float(midpoint * f), 4) for f in np.logspace(-2.5, 2, 60)})
     print(f"[CONFIG] typical_tokens={typical_tokens:.0f}, midpoint α={midpoint:.4f}, "
           f"sweep={alphas}")
     return alphas
@@ -240,7 +253,10 @@ def run_storage_policy(size_score_df: pd.DataFrame,
 
 
 def compute_ttft(ttft_params: pd.DataFrame, device: str, num_tokens: float, rate: float) -> float:
-    p = ttft_params.set_index("device").loc[device]
+    # "prefill" appears in assignments when a context didn't fit in any cache
+    # tier; the speed-profile CSV labels that row "None" (vLLM full prefill).
+    lookup = "None" if device == "prefill" else device
+    p = ttft_params.set_index("device").loc[lookup]
     return float(p["A"]) * num_tokens * (1.0 - rate) + float(p["B"])
 
 
@@ -400,7 +416,13 @@ def write_results(ours_df: pd.DataFrame, base_df: pd.DataFrame, out_dir: Path) -
 
 
 def plot_curve(out_dir: Path, fig_path: Path) -> None:
-    csv_paths = sorted(out_dir.glob("*.csv"))
+    """Headline plot: quality vs total TTFT, prefill series excluded.
+
+    The `prefill.csv` series is a no-caching upper bound at TTFT ~ hundreds
+    of seconds; including it compresses the in-band differences. Drop it
+    here — the `offload` point already provides a no-compression reference.
+    """
+    csv_paths = [p for p in sorted(out_dir.glob("*.csv")) if p.stem != "prefill"]
     fig, ax = plt.subplots(figsize=(8, 6))
     for p in csv_paths:
         df = pd.read_csv(p)
@@ -412,7 +434,8 @@ def plot_curve(out_dir: Path, fig_path: Path) -> None:
         ax.plot(df_p["total_ttft"], df_p["avg_score"], marker="o", label=p.stem)
     ax.set_xlabel("Total TTFT (s)")
     ax.set_ylabel("Average score (F1)")
-    ax.set_title(f"Quality vs. TTFT — {MODEL}")
+    ax.set_title(f"Quality vs. TTFT — {MODEL_DIR} "
+                 f"(vLLM+LMCache, H200; auto-pick CPU/SSD; no prefill)")
     ax.grid(True)
     ax.set_xlim(left=0)
     ax.set_ylim(bottom=0)
@@ -449,8 +472,8 @@ def main() -> None:
     print("\n===== baselines =====")
     print(base_df)
 
-    write_results(ours_df, base_df, RESULTS_DIR)
-    plot_curve(RESULTS_DIR, INTER_DIR / "quality_vs_ttft.png")
+    write_results(ours_df, base_df, PER_METHOD_DIR)
+    plot_curve(PER_METHOD_DIR, RESULTS_DIR / "quality_vs_ttft.png")
 
 
 if __name__ == "__main__":
